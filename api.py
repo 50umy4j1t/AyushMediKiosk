@@ -451,6 +451,33 @@ def register(app: FastAPI) -> None:
             conn.close()
         return _json({"encounter_id": encounter_id, "status": new_status})
 
+    @app.post("/api/encounters/{encounter_id}/language")
+    async def set_language(encounter_id: int, request: Request):
+        """Record a mid-visit language change.
+
+        The patient may switch at any point -- they picked wrong, or a relative
+        took over. The summary reports which language the history was actually
+        taken in, so this has to follow them rather than staying fixed at
+        whatever was tapped on the first screen.
+        """
+        body = await request.json()
+        language = (body.get("language") or "").strip()
+        if language not in config.LANGUAGE_CODES:
+            return _json({"error": f"unsupported language {language!r}"}, 400)
+        conn = db.connect()
+        try:
+            conn.execute("UPDATE encounters SET language_used = ? WHERE id = ?",
+                         (language, encounter_id))
+            conn.execute("UPDATE patients SET preferred_language = ? WHERE id = "
+                         "(SELECT patient_id FROM encounters WHERE id = ?)",
+                         (language, encounter_id))
+            conn.commit()
+            db.audit(conn, "encounter.language_changed", entity="encounters",
+                     entity_id=encounter_id, detail=language)
+        finally:
+            conn.close()
+        return _json({"encounter_id": encounter_id, "language": language})
+
     @app.get("/api/audit")
     async def audit_trail(limit: int = 100):
         conn = db.connect()

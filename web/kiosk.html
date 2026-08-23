@@ -129,6 +129,15 @@ textarea#typed:focus{outline:none;border-color:var(--brand)}
 .hint{font-size:16px;color:var(--muted)}
 .spinner{width:22px;height:22px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* Language sheet — reachable from any screen, not just the first. */
+.sheet{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:60;
+       display:flex;align-items:flex-end;justify-content:center}
+.sheet-inner{background:var(--card);width:100%;max-width:820px;
+             border-radius:26px 26px 0 0;padding:26px;max-height:88dvh;overflow-y:auto;
+             display:flex;flex-direction:column;gap:18px}
+.sheet h2{font-size:24px}
+.sheet .note{font-size:15px;color:var(--muted)}
+
 .hidden{display:none !important}
 @media (max-width:520px){
   body{font-size:18px} h1{font-size:26px} .grid2{grid-template-columns:1fr}
@@ -259,6 +268,16 @@ textarea#typed:focus{outline:none;border-color:var(--brand)}
       <button class="btn" id="newPatientBtn">Next patient</button>
     </section>
   </main>
+
+  <!-- Language sheet -->
+  <div class="sheet hidden" id="langSheet">
+    <div class="sheet-inner">
+      <h2 id="sheetTitle">भाषा चुनें · Choose language</h2>
+      <div class="lang-grid" id="langGridSheet"></div>
+      <p class="note" id="sheetNote"></p>
+      <button class="btn ghost" id="closeSheet">Close</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -394,27 +413,78 @@ function applyLanguage() {
   $("skipVitalsBtn").textContent = t("skip");
   set("doneTitle", "doneTitle"); set("doneLead", "doneLead");
   $("newPatientBtn").textContent = t("next");
+  const current = (S.languages || []).find((l) => l.code === S.lang);
+  $("langBtn").textContent = "🌐 " + (current ? current.endonym : S.lang);
   document.documentElement.lang = S.lang.split("-")[0];
 }
 
 /* ── 1. Language ───────────────────────────────────────────────────── */
-async function initLanguages() {
-  const langs = await api("/api/languages");
-  const grid = $("langGrid");
-  grid.innerHTML = "";
-  (langs || []).forEach((l) => {
+S.languages = [];
+
+function buildLangGrid(container, onPick) {
+  container.innerHTML = "";
+  S.languages.forEach((l) => {
     const b = document.createElement("button");
-    b.className = "lang";
+    b.className = "lang" + (l.code === S.lang ? " sel" : "");
+    b.dataset.code = l.code;
     b.innerHTML = `<span class="native">${l.endonym}</span><span class="eng">${l.english}</span>`;
-    b.onclick = () => {
-      S.lang = l.code;
-      applyLanguage();
-      show(1);
-      speak(t("consentLead"));
-    };
-    grid.appendChild(b);
+    b.onclick = () => onPick(l);
+    container.appendChild(b);
   });
 }
+
+/* Changing language is allowed at ANY point, not only at the start. It
+   updates the UI chrome, the TTS voice, and the language recorded against the
+   encounter. The agent needs no instruction -- it already replies in whatever
+   language the patient last used. */
+async function setLanguage(code, { announce = false } = {}) {
+  if (!code || code === S.lang) return;
+  const previous = S.lang;
+  S.lang = code;
+  applyLanguage();
+  buildLangGrid($("langGrid"), pickInitial);
+  buildLangGrid($("langGridSheet"), pickLater);
+
+  if (S.encounterId) {
+    postJSON(`/api/encounters/${S.encounterId}/language`, { language: code })
+      .catch(() => {});
+  }
+  if (announce && S.step === 3) {
+    const name = (S.languages.find((l) => l.code === code) || {}).endonym || code;
+    bubble(`🌐 ${name}`, "sys");
+    speak(t("greeting"));
+  }
+  return previous;
+}
+
+const pickInitial = (l) => {
+  setLanguage(l.code);
+  show(1);
+  speak(t("consentLead"));
+};
+
+const pickLater = (l) => {
+  $("langSheet").classList.add("hidden");
+  setLanguage(l.code, { announce: true });
+};
+
+async function initLanguages() {
+  S.languages = (await api("/api/languages")) || [];
+  buildLangGrid($("langGrid"), pickInitial);
+  buildLangGrid($("langGridSheet"), pickLater);
+}
+
+$("langBtn").onclick = () => {
+  buildLangGrid($("langGridSheet"), pickLater);
+  $("sheetNote").textContent =
+    "You can change this at any time. Buttons show in Hindi or English; " +
+    "the assistant will still talk with you in the language you choose.";
+  $("langSheet").classList.remove("hidden");
+};
+$("closeSheet").onclick = () => $("langSheet").classList.add("hidden");
+$("langSheet").onclick = (e) => {
+  if (e.target === $("langSheet")) $("langSheet").classList.add("hidden");
+};
 
 /* ── 2. Consent ────────────────────────────────────────────────────── */
 $("listenConsent").onclick = () =>
@@ -577,6 +647,15 @@ $("micBtn").onclick = async () => {
       note.remove();
 
       if (r.red_flags?.length) renderFlags(r.red_flags);
+
+      /* Follow the patient. STT detects the spoken language, so if they (or a
+         relative who has taken over) switch, switch with them rather than
+         answering in a language they are no longer using. Only on a confident
+         detection -- a shaky one would flip the UI on noise. */
+      if (r.language && r.language !== S.lang && (r.confidence ?? 0) >= 0.8 &&
+          S.languages.some((l) => l.code === r.language)) {
+        await setLanguage(r.language, { announce: true });
+      }
 
       if (!r.transcript) { bubble(t("couldNot"), "sys"); speak(t("couldNot")); return; }
       if (r.needs_confirmation) {
