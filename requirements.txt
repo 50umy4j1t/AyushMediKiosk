@@ -1,0 +1,19 @@
+# MediKiosk (SIH 2026 PS 26047)
+# Install:  uv venv && uv pip install -r requirements.txt
+
+agno>=2.9           # agent framework + AgentOS. >=2.9 matters: 2.8 is what the
+                    # global interpreter has, and the workflow API differs.
+ollama              # gemma4:31b-cloud (intake, vision) + medgemma (specialist)
+openai              # required transitively by agno's Ollama integration
+google-genai        # Gemini, used as the chat fallback
+
+sarvamai            # Sarvam STT (saaras) + TTS (bulbul). No Agno toolkit exists.
+fhir.resources      # FHIR bundles. See the R4B note in README before pinning down.
+pyserial            # vitals over serial -- unused until the sensor arrives
+
+fastapi             # served by AgentOS
+uvicorn             # ASGI server used by AgentOS.serve
+python-multipart    # multipart/form-data: document upload + audio upload
+sqlalchemy          # SqliteDb backend
+pillow              # image normalisation before OCR
+python-dotenv       # loads keys from .env

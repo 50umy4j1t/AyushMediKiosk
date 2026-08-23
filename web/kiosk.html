@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>MediKiosk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+/* A kiosk is a large portrait touchscreen used by people who may be elderly,
+   in pain, unable to read, and using one for the first time. Everything here
+   is bigger and higher-contrast than a normal web app on purpose: minimum
+   touch target 72px, body text 20px+, and never more than one decision on
+   screen at a time. */
+:root{
+  --bg:#F1F5F9; --card:#FFFFFF; --ink:#0F172A; --muted:#475569;
+  --line:#CBD5E1; --brand:#1D4ED8; --brand-dark:#1E3A8A;
+  --ok:#15803D; --warn:#B45309; --danger:#B91C1C; --danger-bg:#FEF2F2;
+  --radius:20px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:"Inter","Noto Sans Devanagari",system-ui,"Segoe UI",sans-serif;
+  font-size:20px; line-height:1.55;
+}
+#app{max-width:820px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+
+header{
+  background:var(--brand-dark); color:#fff; padding:18px 24px;
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+}
+header .brand{font-size:26px;font-weight:800;letter-spacing:-.02em}
+header .dept{font-size:16px;opacity:.85}
+#progressWrap{height:8px;background:#0b1f52}
+#progressBar{height:100%;width:0;background:#60A5FA;transition:width .35s ease}
+
+main{flex:1;padding:24px;display:flex;flex-direction:column;gap:20px}
+.screen{display:none;flex-direction:column;gap:20px;flex:1}
+.screen.active{display:flex}
+
+h1{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.25}
+h2{font-size:24px;font-weight:700}
+p.lead{font-size:21px;color:var(--muted)}
+
+.card{background:var(--card);border:2px solid var(--line);border-radius:var(--radius);padding:24px}
+
+/* Buttons are deliberately huge. */
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  min-height:76px;padding:18px 28px;border:none;border-radius:var(--radius);
+  background:var(--brand);color:#fff;font-size:22px;font-weight:700;
+  font-family:inherit;cursor:pointer;width:100%;
+}
+.btn:active{transform:scale(.985)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.secondary{background:#fff;color:var(--brand);border:3px solid var(--brand)}
+.btn.ghost{background:transparent;color:var(--muted);border:2px solid var(--line);min-height:60px;font-size:19px}
+.btn.ok{background:var(--ok)}
+.btn.row{width:auto;flex:1}
+.btn-row{display:flex;gap:14px;flex-wrap:wrap}
+
+.lang-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.lang{
+  background:#fff;border:3px solid var(--line);border-radius:var(--radius);
+  padding:22px 16px;text-align:center;cursor:pointer;font-family:inherit;
+}
+.lang:hover,.lang.sel{border-color:var(--brand);background:#EFF6FF}
+.lang .native{font-size:30px;font-weight:700;display:block}
+.lang .eng{font-size:16px;color:var(--muted);margin-top:6px;display:block}
+
+/* Chat */
+#chat{display:flex;flex-direction:column;gap:16px;flex:1;overflow-y:auto;padding-bottom:8px}
+.msg{max-width:88%;padding:18px 22px;border-radius:22px;font-size:21px;white-space:pre-wrap}
+.msg.bot{background:#fff;border:2px solid var(--line);border-bottom-left-radius:6px;align-self:flex-start}
+.msg.me{background:var(--brand);color:#fff;border-bottom-right-radius:6px;align-self:flex-end}
+.msg.sys{background:#FEF9C3;border:2px solid #FDE047;align-self:center;font-size:18px;text-align:center}
+
+.alert{
+  background:var(--danger-bg);border:3px solid var(--danger);border-radius:var(--radius);
+  padding:20px 24px;color:var(--danger);font-weight:700;font-size:21px;
+}
+
+/* Options offered as taps — every question answerable by speaking OR tapping. */
+#options{display:flex;flex-wrap:wrap;gap:12px}
+.chip{
+  background:#fff;border:3px solid var(--brand);color:var(--brand);
+  border-radius:999px;padding:16px 26px;font-size:20px;font-weight:600;
+  cursor:pointer;font-family:inherit;min-height:64px;
+}
+.chip:hover{background:#EFF6FF}
+
+.composer{display:flex;flex-direction:column;gap:12px}
+.composer-row{display:flex;gap:12px;align-items:flex-end}
+textarea#typed{
+  flex:1;min-height:76px;max-height:160px;padding:18px;font-size:20px;
+  font-family:inherit;border:3px solid var(--line);border-radius:var(--radius);resize:none;
+}
+textarea#typed:focus{outline:none;border-color:var(--brand)}
+
+#micBtn{
+  min-width:120px;min-height:120px;border-radius:50%;background:var(--brand);
+  color:#fff;border:none;font-size:44px;cursor:pointer;display:flex;
+  align-items:center;justify-content:center;flex-direction:column;gap:2px;
+}
+#micBtn.recording{background:var(--danger);animation:pulse 1.2s infinite}
+#micBtn .micLabel{font-size:13px;font-weight:700;letter-spacing:.04em}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(185,28,28,.5)}50%{box-shadow:0 0 0 22px rgba(185,28,28,0)}}
+
+.vitals{display:flex;gap:18px;flex-wrap:wrap}
+.vital{flex:1;min-width:150px;background:#fff;border:2px solid var(--line);border-radius:var(--radius);padding:20px;text-align:center}
+.vital .n{font-size:40px;font-weight:800;line-height:1}
+.vital .l{font-size:15px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:8px}
+.sim{font-size:14px;color:var(--warn);margin-top:10px;font-weight:600}
+
+.consent-list{display:flex;flex-direction:column;gap:14px;margin:8px 0}
+.consent-item{display:flex;gap:14px;align-items:flex-start;font-size:19px}
+.consent-item span.tick{color:var(--ok);font-weight:800;font-size:24px;line-height:1.2}
+
+.field{display:flex;flex-direction:column;gap:8px}
+.field label{font-size:18px;font-weight:600;color:var(--muted)}
+.field input,.field select{
+  padding:18px;font-size:21px;font-family:inherit;border:3px solid var(--line);border-radius:14px;
+}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+.hint{font-size:16px;color:var(--muted)}
+.spinner{width:22px;height:22px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hidden{display:none !important}
+@media (max-width:520px){
+  body{font-size:18px} h1{font-size:26px} .grid2{grid-template-columns:1fr}
+  #micBtn{min-width:96px;min-height:96px;font-size:36px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <div class="brand">MediKiosk</div>
+      <div class="dept" id="deptLabel">Ayurveda OPD</div>
+    </div>
+    <div style="display:flex;gap:10px">
+      <!-- Always reachable. A patient may pick wrong, or a relative may take
+           over and speak a different language partway through. -->
+      <button class="btn ghost" id="langBtn" style="width:auto;min-height:52px">🌐</button>
+      <button class="btn ghost" id="restartBtn" style="width:auto;min-height:52px">↻</button>
+    </div>
+  </header>
+  <div id="progressWrap"><div id="progressBar"></div></div>
+
+  <main>
+    <!-- 1 ─ Language -->
+    <section class="screen active" id="s-language">
+      <h1>अपनी भाषा चुनें<br /><span style="font-size:24px;color:var(--muted)">Choose your language</span></h1>
+      <div class="lang-grid" id="langGrid"></div>
+    </section>
+
+    <!-- 2 ─ Consent -->
+    <section class="screen" id="s-consent">
+      <h1 id="consentTitle">Before we begin</h1>
+      <div class="card">
+        <p class="lead" id="consentLead">
+          We will ask about your health and save it for your doctor.
+        </p>
+        <div class="consent-list">
+          <div class="consent-item"><span class="tick">✓</span><span id="c1">Your answers go only to the doctor you are seeing today.</span></div>
+          <div class="consent-item"><span class="tick">✓</span><span id="c2">Your voice recording is deleted as soon as it is written down.</span></div>
+          <div class="consent-item"><span class="tick">✓</span><span id="c3">You may stop at any time, and you may refuse any question.</span></div>
+          <div class="consent-item"><span class="tick">✓</span><span id="c4">You can ask staff to delete your record.</span></div>
+        </div>
+        <p class="hint" id="consentLegal">
+          Consent under the Digital Personal Data Protection Act, 2023. Valid 30 days.
+        </p>
+      </div>
+      <div class="btn-row">
+        <button class="btn ghost row" id="listenConsent">🔊 Listen</button>
+        <button class="btn ok row" id="agreeBtn">I agree — begin</button>
+      </div>
+      <button class="btn ghost" id="declineBtn">I do not agree</button>
+    </section>
+
+    <!-- 3 ─ Identify -->
+    <section class="screen" id="s-identify">
+      <h1 id="idTitle">Who is visiting today?</h1>
+      <div class="card" style="display:flex;flex-direction:column;gap:18px">
+        <div class="field">
+          <label id="lblName">Name</label>
+          <input id="inName" autocomplete="off" />
+        </div>
+        <div class="grid2">
+          <div class="field"><label id="lblAge">Age</label><input id="inAge" type="number" min="0" max="120" inputmode="numeric" /></div>
+          <div class="field">
+            <label id="lblSex">Sex</label>
+            <select id="inSex">
+              <option value="">—</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label id="lblAbha">ABHA number (optional)</label>
+          <input id="inAbha" placeholder="14 digits" inputmode="numeric" />
+          <div class="hint" id="abhaMsg"></div>
+        </div>
+      </div>
+      <button class="btn" id="startBtn">Start</button>
+    </section>
+
+    <!-- 4 ─ Interview -->
+    <section class="screen" id="s-interview">
+      <div id="flagBanner" class="alert hidden"></div>
+      <div id="chat"></div>
+      <div id="options"></div>
+      <div class="composer">
+        <div class="composer-row">
+          <textarea id="typed" rows="1" placeholder="Type your answer…"></textarea>
+          <button id="micBtn" title="Hold to speak">🎤<span class="micLabel">SPEAK</span></button>
+        </div>
+        <div class="btn-row">
+          <button class="btn secondary row" id="sendBtn">Send</button>
+          <button class="btn ghost row" id="docsBtn">📄 Add reports</button>
+          <button class="btn ghost row" id="doneBtn">Finish</button>
+        </div>
+        <input id="filePick" type="file" accept="image/*" capture="environment" class="hidden" />
+      </div>
+    </section>
+
+    <!-- 5 ─ Vitals -->
+    <section class="screen" id="s-vitals">
+      <h1 id="vitalsTitle">Place your finger on the sensor</h1>
+      <p class="lead" id="vitalsLead">Rest your fingertip gently and keep still.</p>
+      <div class="vitals">
+        <div class="vital"><div class="n" id="vHr">—</div><div class="l">Pulse (bpm)</div></div>
+        <div class="vital"><div class="n" id="vSpo2">—</div><div class="l">SpO₂ (%)</div></div>
+      </div>
+      <div class="sim" id="vitalNote"></div>
+      <div class="btn-row">
+        <button class="btn row" id="captureBtn">Record reading</button>
+        <button class="btn ghost row" id="skipVitalsBtn">Skip</button>
+      </div>
+    </section>
+
+    <!-- 6 ─ Done -->
+    <section class="screen" id="s-done">
+      <h1 id="doneTitle">Thank you</h1>
+      <div class="card">
+        <p class="lead" id="doneLead">
+          Your history has been sent to the doctor. Please take a seat — you will be called.
+        </p>
+        <div id="doneStats" class="hint" style="margin-top:18px"></div>
+      </div>
+      <div id="doneFlag" class="alert hidden"></div>
+      <button class="btn" id="newPatientBtn">Next patient</button>
+    </section>
+  </main>
+</div>
+
+<script>
+"use strict";
+
+/* ── State ─────────────────────────────────────────────────────────── */
+const S = {
+  session: "kiosk-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+  lang: "hi-IN",
+  encounterId: null,
+  consentId: null,
+  step: 0,
+  busy: false,
+  recorder: null,
+  chunks: [],
+  recStart: 0,
+  prompts: null,
+  audio: new Audio(),
+};
+const STEPS = ["s-language", "s-consent", "s-identify", "s-interview", "s-vitals", "s-done"];
+
+/* UI strings for the two authored languages. Anything else falls back to
+   English labels while the agent still CONVERSES in the chosen language —
+   better than showing a machine-translated button we have not reviewed. */
+const UI = {
+  "hi-IN": {
+    consentTitle: "शुरू करने से पहले",
+    consentLead: "हम आपकी सेहत के बारे में पूछेंगे और डॉक्टर के लिए लिख लेंगे।",
+    c1: "आपकी बातें केवल आज के डॉक्टर तक जाएँगी।",
+    c2: "आपकी आवाज़ लिखे जाते ही मिटा दी जाती है।",
+    c3: "आप कभी भी रोक सकते हैं और कोई भी सवाल छोड़ सकते हैं।",
+    c4: "आप स्टाफ़ से अपना रिकॉर्ड मिटाने को कह सकते हैं।",
+    consentLegal: "डिजिटल पर्सनल डेटा प्रोटेक्शन अधिनियम, 2023 के तहत सहमति। 30 दिन मान्य।",
+    agree: "मैं सहमत हूँ — शुरू करें", decline: "मैं सहमत नहीं हूँ", listen: "🔊 सुनें",
+    idTitle: "आज कौन आए हैं?", name: "नाम", age: "उम्र", sex: "लिंग",
+    abha: "आभा नंबर (वैकल्पिक)", start: "शुरू करें",
+    typed: "अपना उत्तर लिखें…", send: "भेजें", docs: "📄 रिपोर्ट जोड़ें", done: "समाप्त",
+    speak: "बोलें", stop: "रोकें",
+    vitalsTitle: "सेंसर पर अपनी उँगली रखें", vitalsLead: "उँगली हल्के से रखें और स्थिर रहें।",
+    capture: "रीडिंग लें", skip: "छोड़ें",
+    doneTitle: "धन्यवाद",
+    doneLead: "आपका विवरण डॉक्टर को भेज दिया गया है। कृपया बैठें, आपको बुलाया जाएगा।",
+    next: "अगला मरीज़",
+    greeting: "नमस्ते! मैं आपसे आपकी सेहत के बारे में कुछ सवाल पूछूँगी। आप बोल सकते हैं या लिख सकते हैं।",
+    listening: "सुन रही हूँ…", couldNot: "माफ़ कीजिए, समझ नहीं आया। कृपया दोबारा कहें।",
+    confirm: "क्या मैंने सही सुना?",
+  },
+  "en-IN": {
+    consentTitle: "Before we begin",
+    consentLead: "We will ask about your health and save it for your doctor.",
+    c1: "Your answers go only to the doctor you are seeing today.",
+    c2: "Your voice recording is deleted as soon as it is written down.",
+    c3: "You may stop at any time, and you may refuse any question.",
+    c4: "You can ask staff to delete your record.",
+    consentLegal: "Consent under the Digital Personal Data Protection Act, 2023. Valid 30 days.",
+    agree: "I agree — begin", decline: "I do not agree", listen: "🔊 Listen",
+    idTitle: "Who is visiting today?", name: "Name", age: "Age", sex: "Sex",
+    abha: "ABHA number (optional)", start: "Start",
+    typed: "Type your answer…", send: "Send", docs: "📄 Add reports", done: "Finish",
+    speak: "SPEAK", stop: "STOP",
+    vitalsTitle: "Place your finger on the sensor", vitalsLead: "Rest your fingertip gently and keep still.",
+    capture: "Record reading", skip: "Skip",
+    doneTitle: "Thank you",
+    doneLead: "Your history has been sent to the doctor. Please take a seat — you will be called.",
+    next: "Next patient",
+    greeting: "Hello! I will ask you a few questions about your health. You can speak or type.",
+    listening: "Listening…", couldNot: "Sorry, I could not understand. Please say that again.",
+    confirm: "Did I hear that correctly?",
+  },
+};
+const t = (k) => (UI[S.lang] || UI["en-IN"])[k] ?? UI["en-IN"][k] ?? k;
+
+/* ── Helpers ───────────────────────────────────────────────────────── */
+const $ = (id) => document.getElementById(id);
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, opts);
+  const text = await res.text();
+  let body = {};
+  try { body = text ? JSON.parse(text) : {}; } catch { body = { raw: text }; }
+  if (!res.ok) body._status = res.status;
+  return body;
+}
+const postJSON = (path, payload) =>
+  api(path, { method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload) });
+
+function show(index) {
+  S.step = index;
+  STEPS.forEach((id, i) => $(id).classList.toggle("active", i === index));
+  $("progressBar").style.width = `${(index / (STEPS.length - 1)) * 100}%`;
+  window.scrollTo(0, 0);
+}
+
+function bubble(text, kind = "bot") {
+  const node = document.createElement("div");
+  node.className = `msg ${kind}`;
+  node.textContent = text;
+  $("chat").appendChild(node);
+  $("chat").scrollTop = $("chat").scrollHeight;
+  return node;
+}
+
+/* Speech out. Failure is never fatal — the text is already on screen, and a
+   kiosk that dies because TTS is unavailable is worse than a silent one. */
+async function speak(text) {
+  if (!text) return;
+  try {
+    const r = await postJSON("/api/speak", { text, language_code: S.lang });
+    if (r.audio_url) { S.audio.src = r.audio_url; await S.audio.play().catch(() => {}); }
+  } catch { /* silent by design */ }
+}
+
+function applyLanguage() {
+  const set = (id, key) => { const n = $(id); if (n) n.textContent = t(key); };
+  set("consentTitle", "consentTitle"); set("consentLead", "consentLead");
+  ["c1","c2","c3","c4"].forEach((k) => set(k, k));
+  set("consentLegal", "consentLegal");
+  $("agreeBtn").textContent = t("agree");
+  $("declineBtn").textContent = t("decline");
+  $("listenConsent").textContent = t("listen");
+  set("idTitle", "idTitle");
+  $("lblName").textContent = t("name"); $("lblAge").textContent = t("age");
+  $("lblSex").textContent = t("sex"); $("lblAbha").textContent = t("abha");
+  $("startBtn").textContent = t("start");
+  $("typed").placeholder = t("typed");
+  $("sendBtn").textContent = t("send");
+  $("docsBtn").textContent = t("docs");
+  $("doneBtn").textContent = t("done");
+  $("micBtn").querySelector(".micLabel").textContent = t("speak");
+  set("vitalsTitle", "vitalsTitle"); set("vitalsLead", "vitalsLead");
+  $("captureBtn").textContent = t("capture");
+  $("skipVitalsBtn").textContent = t("skip");
+  set("doneTitle", "doneTitle"); set("doneLead", "doneLead");
+  $("newPatientBtn").textContent = t("next");
+  document.documentElement.lang = S.lang.split("-")[0];
+}
+
+/* ── 1. Language ───────────────────────────────────────────────────── */
+async function initLanguages() {
+  const langs = await api("/api/languages");
+  const grid = $("langGrid");
+  grid.innerHTML = "";
+  (langs || []).forEach((l) => {
+    const b = document.createElement("button");
+    b.className = "lang";
+    b.innerHTML = `<span class="native">${l.endonym}</span><span class="eng">${l.english}</span>`;
+    b.onclick = () => {
+      S.lang = l.code;
+      applyLanguage();
+      show(1);
+      speak(t("consentLead"));
+    };
+    grid.appendChild(b);
+  });
+}
+
+/* ── 2. Consent ────────────────────────────────────────────────────── */
+$("listenConsent").onclick = () =>
+  speak([t("consentLead"), t("c1"), t("c2"), t("c3"), t("c4")].join(". "));
+
+$("agreeBtn").onclick = () => { S.consentPending = true; show(2); };
+$("declineBtn").onclick = () => {
+  $("chat").innerHTML = "";
+  show(0);
+  alert("No problem. Please speak to the reception desk instead.");
+};
+
+/* ── 3. Identify ───────────────────────────────────────────────────── */
+$("inAbha").addEventListener("blur", async () => {
+  const value = $("inAbha").value.trim();
+  if (!value) { $("abhaMsg").textContent = ""; return; }
+  const r = await postJSON("/api/abha/verify", { abha: value });
+  $("abhaMsg").textContent = r.verified
+    ? `✓ ${r.abha_address} (mock — no ABDM gateway contacted)`
+    : `✗ ${r.reason || "Not recognised"}`;
+  $("abhaMsg").style.color = r.verified ? "var(--ok)" : "var(--danger)";
+});
+
+$("startBtn").onclick = async () => {
+  if (S.busy) return;
+  S.busy = true;
+  $("startBtn").innerHTML = '<span class="spinner"></span>';
+  try {
+    const started = await postJSON("/api/session/start", {
+      session_id: S.session,
+      name: $("inName").value.trim() || "Unidentified patient",
+      age: parseInt($("inAge").value, 10) || null,
+      sex: $("inSex").value || null,
+      abha_number: $("inAbha").value.trim() || null,
+      language: S.lang,
+    });
+    S.encounterId = started.encounter_id;
+
+    if (S.consentPending) {
+      const granted = await postJSON("/api/consent", {
+        session_id: S.session, encounter_id: S.encounterId,
+        hi_types: ["OPConsultation", "DiagnosticReport"],
+        method: "touch", language: S.lang, audio_played: true,
+      });
+      S.consentId = granted.consent_id;
+    }
+
+    show(3);
+    bubble(t("greeting"), "bot");
+    speak(t("greeting"));
+  } finally {
+    S.busy = false;
+    $("startBtn").textContent = t("start");
+  }
+};
+
+/* ── 4. Interview ──────────────────────────────────────────────────── */
+function renderFlags(flags) {
+  if (!flags || !flags.length) return;
+  const banner = $("flagBanner");
+  banner.classList.remove("hidden");
+  banner.textContent = "⚠ " + flags.map((f) => f.label || f.symptom).join(" · ") +
+    " — staff have been alerted. Please wait here.";
+  S.flagged = flags;
+}
+
+async function sendToAgent(text) {
+  if (!text.trim() || S.busy) return;
+  S.busy = true;
+  bubble(text, "me");
+  $("typed").value = "";
+  $("options").innerHTML = "";
+  const thinking = bubble("…", "bot");
+
+  try {
+    const form = new FormData();
+    form.append("message", text);
+    form.append("stream", "false");
+    form.append("session_id", S.session);
+    form.append("user_id", S.session);
+    const data = await api(`/agents/kiosk/runs`, { method: "POST", body: form });
+
+    const reply = typeof data.content === "string" ? data.content
+      : (data.content ? JSON.stringify(data.content) : "…");
+    thinking.textContent = reply;
+
+    // Structured tool output rides in tools[] — same contract the agent writes.
+    (data.tools || []).forEach((tool) => {
+      let payload = tool.result ?? tool.content;
+      if (typeof payload === "string") { try { payload = JSON.parse(payload); } catch { payload = null; } }
+      if (payload?.red_flags?.length) renderFlags(payload.red_flags);
+      if (payload?.type === "red_flag") renderFlags([payload]);
+      if (payload?.type === "intake_finished") finish();
+      if (payload?.next_questions?.length) renderOptions(payload.next_questions[0]);
+    });
+
+    speak(reply);
+  } catch (err) {
+    thinking.textContent = "⚠ " + err.message;
+  } finally {
+    S.busy = false;
+  }
+}
+
+/* Dual-mode input: the same question is always answerable by tapping. */
+function renderOptions(question) {
+  const box = $("options");
+  box.innerHTML = "";
+  if (!question || !question.options || !question.options.length) return;
+  question.options.forEach((option) => {
+    const chip = document.createElement("button");
+    chip.className = "chip";
+    chip.textContent = option;
+    chip.onclick = async () => {
+      box.innerHTML = "";
+      bubble(option, "me");
+      const r = await postJSON("/api/answer", {
+        session_id: S.session, question_key: question.question_key,
+        answer_text: option,
+      });
+      renderFlags(r.red_flags);
+      sendToAgent(option);
+    };
+    box.appendChild(chip);
+  });
+}
+
+$("sendBtn").onclick = () => sendToAgent($("typed").value);
+$("typed").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendToAgent($("typed").value); }
+});
+
+/* Voice in. Push-to-talk rather than open mic: a bounded utterance transcribes
+   far better than continuous audio in a noisy OPD hall. */
+$("micBtn").onclick = async () => {
+  if (S.recorder && S.recorder.state === "recording") { S.recorder.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+    S.chunks = [];
+    S.recStart = Date.now();
+    S.recorder = new MediaRecorder(stream);
+    S.recorder.ondataavailable = (e) => e.data.size && S.chunks.push(e.data);
+    S.recorder.onstop = async () => {
+      stream.getTracks().forEach((tr) => tr.stop());
+      $("micBtn").classList.remove("recording");
+      $("micBtn").querySelector(".micLabel").textContent = t("speak");
+      const blob = new Blob(S.chunks, { type: "audio/webm" });
+      const seconds = (Date.now() - S.recStart) / 1000;
+      if (blob.size < 1200 || seconds < 0.4) return;
+
+      const note = bubble(t("listening"), "sys");
+      const form = new FormData();
+      form.append("audio", blob, "utterance.webm");
+      form.append("session_id", S.session);
+      form.append("language", "unknown");   // let Sarvam detect it
+      form.append("duration_s", String(seconds));
+      const r = await api("/api/stt", { method: "POST", body: form });
+      note.remove();
+
+      if (r.red_flags?.length) renderFlags(r.red_flags);
+
+      if (!r.transcript) { bubble(t("couldNot"), "sys"); speak(t("couldNot")); return; }
+      if (r.needs_confirmation) {
+        // Sarvam's measured insertion rate on Indian clinical audio is high
+        // enough that a shaky transcript must be confirmed, never assumed.
+        bubble(`“${r.transcript}” — ${t("confirm")}`, "sys");
+        const box = $("options");
+        box.innerHTML = "";
+        [["✓", () => sendToAgent(r.transcript)], ["✗", () => { box.innerHTML = ""; }]]
+          .forEach(([label, fn]) => {
+            const chip = document.createElement("button");
+            chip.className = "chip"; chip.textContent = label;
+            chip.onclick = () => { box.innerHTML = ""; fn(); };
+            box.appendChild(chip);
+          });
+        return;
+      }
+      sendToAgent(r.transcript);
+    };
+    S.recorder.start();
+    $("micBtn").classList.add("recording");
+    $("micBtn").querySelector(".micLabel").textContent = t("stop");
+  } catch {
+    bubble("Microphone unavailable — please type instead.", "sys");
+  }
+};
+
+/* Documents */
+$("docsBtn").onclick = () => $("filePick").click();
+$("filePick").onchange = async () => {
+  const file = $("filePick").files[0];
+  if (!file) return;
+  const note = bubble("📄 Reading your report…", "sys");
+  const form = new FormData();
+  form.append("file", file);
+  form.append("session_id", S.session);
+  const r = await api("/api/documents", { method: "POST", body: form });
+  const counts = r.counts || {};
+  note.textContent = r.error
+    ? "Could not read that document."
+    : `📄 ${r.doc_type || "document"} — ${counts.lab_values || 0} results, ` +
+      `${counts.medications || 0} medicines` +
+      (r.abnormal ? `, ${r.abnormal} outside normal range` : "");
+  $("filePick").value = "";
+};
+
+$("doneBtn").onclick = () => show(4);
+
+/* ── 5. Vitals ─────────────────────────────────────────────────────── */
+let vitalsTimer = null;
+function startVitals() {
+  clearInterval(vitalsTimer);
+  vitalsTimer = setInterval(async () => {
+    const f = await api("/api/vitals/live");
+    $("vHr").textContent = f.valid ? f.bpm : "—";
+    $("vSpo2").textContent = f.valid ? f.spo2 : "—";
+    $("vitalNote").textContent = f.valid
+      ? "Simulated sensor — not a clinical measurement."
+      : (f.err === "no_finger" ? "Place your finger on the sensor." : "Hold still…");
+  }, 900);
+}
+$("captureBtn").onclick = async () => {
+  const r = await postJSON("/api/vitals/capture", {
+    session_id: S.session, encounter_id: S.encounterId });
+  if (r.recorded) { clearInterval(vitalsTimer); finish(); }
+  else $("vitalNote").textContent = r.reason || "No valid reading.";
+};
+$("skipVitalsBtn").onclick = () => { clearInterval(vitalsTimer); finish(); };
+
+/* ── 6. Done ───────────────────────────────────────────────────────── */
+async function finish() {
+  clearInterval(vitalsTimer);
+  show(5);
+  const made = await postJSON(`/api/encounters/${S.encounterId}/summary`, { purge: true });
+  const cov = made.coverage || {};
+  $("doneStats").textContent =
+    `History coverage ${cov.answered || 0}/${cov.required || 0} questions. ` +
+    `Session audio deleted.`;
+  if (S.flagged?.length) {
+    $("doneFlag").classList.remove("hidden");
+    $("doneFlag").textContent = "⚠ Staff have been alerted — please stay here.";
+  }
+  speak(t("doneLead"));
+}
+
+$("newPatientBtn").onclick = () => location.reload();
+$("restartBtn").onclick = () => { if (confirm("Start over?")) location.reload(); };
+
+/* ── Boot ──────────────────────────────────────────────────────────── */
+(async function boot() {
+  applyLanguage();
+  await initLanguages();
+  const health = await api("/api/health");
+  if (health.config) {
+    const dept = /vitals=(\w+)/.exec(health.config);
+    $("deptLabel").textContent = "Ayurveda OPD" + (dept && dept[1] === "mock" ? " · demo" : "");
+  }
+  $("s-vitals").addEventListener("transitionend", () => {});
+  new MutationObserver(() => {
+    if ($("s-vitals").classList.contains("active")) startVitals();
+  }).observe($("s-vitals"), { attributes: true, attributeFilter: ["class"] });
+})();
+</script>
+</body>
+</html>

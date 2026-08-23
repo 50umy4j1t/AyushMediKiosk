@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MediKiosk — Doctor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+/* The physician has seconds, not minutes. Ordering is the whole design:
+   emergencies first, then the summary, then everything else. */
+:root{
+  --bg:#F8FAFC; --card:#fff; --ink:#0F172A; --muted:#64748B; --line:#E2E8F0;
+  --brand:#1D4ED8; --ok:#15803D; --warn:#B45309; --danger:#B91C1C;
+  --danger-bg:#FEF2F2; --amber-bg:#FFFBEB;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:"Inter","Noto Sans Devanagari",system-ui,"Segoe UI",sans-serif;
+  font-size:15px;line-height:1.55;
+}
+header{
+  background:#0F172A;color:#fff;padding:16px 24px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+}
+header h1{font-size:20px;font-weight:800;letter-spacing:-.01em}
+header .sub{font-size:13px;opacity:.7}
+.wrap{max-width:1500px;margin:0 auto;padding:24px;display:grid;
+      grid-template-columns:minmax(420px,1fr) minmax(460px,1.15fr);gap:24px;align-items:start}
+@media (max-width:1150px){.wrap{grid-template-columns:1fr}}
+
+.stats{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;
+      padding:14px 18px;flex:1;min-width:120px}
+.stat .n{font-size:28px;font-weight:800;line-height:1}
+.stat .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+.stat.danger .n{color:var(--danger)}
+.stat.warn .n{color:var(--warn)}
+
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.panel > h2{font-size:15px;font-weight:700;padding:14px 18px;border-bottom:1px solid var(--line);
+            display:flex;align-items:center;justify-content:space-between;gap:12px}
+.toolbar{display:flex;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+input,select,textarea,button{font-family:inherit;font-size:14px}
+input[type=date],input[type=search],select{padding:8px 12px;border:1px solid var(--line);border-radius:8px}
+
+table{width:100%;border-collapse:collapse}
+th{background:#F1F5F9;font-size:11px;text-transform:uppercase;letter-spacing:.06em;
+   color:var(--muted);text-align:left;padding:10px 14px;font-weight:700}
+td{padding:12px 14px;border-top:1px solid var(--line);vertical-align:top}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#F8FAFC}
+tbody tr.sel{background:#EFF6FF;box-shadow:inset 3px 0 0 var(--brand)}
+tbody tr.emergency{background:var(--danger-bg)}
+tbody tr.emergency:hover{background:#FEE2E2}
+tbody tr.urgent{background:var(--amber-bg)}
+
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;
+      font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.pill.emergency{background:var(--danger);color:#fff}
+.pill.urgent{background:#F59E0B;color:#3B2600}
+.pill.routine{background:#E2E8F0;color:var(--muted)}
+.pill.submitted{background:#DBEAFE;color:#1E40AF}
+.pill.seen{background:#DCFCE7;color:#14532D}
+.pill.in_progress{background:#FEF3C7;color:#78350F}
+
+.btn{padding:9px 16px;border-radius:9px;border:1px solid var(--line);
+     background:#fff;cursor:pointer;font-weight:600}
+.btn:hover{background:#F1F5F9}
+.btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+.btn.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+.btn.sm{padding:5px 11px;font-size:12.5px}
+
+#detail{max-height:calc(100dvh - 130px);overflow-y:auto}
+.empty{padding:60px 24px;text-align:center;color:var(--muted)}
+
+.alert{background:var(--danger-bg);border-left:5px solid var(--danger);
+       padding:14px 18px;color:#7F1D1D}
+.alert h3{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.alert ul{margin:0;padding-left:18px}
+
+.summary{padding:20px 22px;font-size:15px}
+.summary h1{font-size:20px;margin:14px 0 8px}
+.summary h2{font-size:15px;margin:18px 0 6px;padding-bottom:5px;border-bottom:1px solid var(--line);
+            text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
+.summary ul{margin:6px 0 6px 20px}
+.summary li{margin:3px 0}
+.summary blockquote{background:var(--danger-bg);border-left:4px solid var(--danger);
+                    padding:12px 16px;margin:12px 0;color:#7F1D1D}
+.summary code{background:#F1F5F9;padding:1px 5px;border-radius:4px}
+.summary hr{border:none;border-top:1px solid var(--line);margin:16px 0}
+.summary strong{font-weight:700}
+.summary em{color:var(--muted);font-style:normal;font-size:13.5px}
+
+.coverage{display:flex;align-items:center;gap:10px;padding:10px 22px;background:#F8FAFC;
+          border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:13px}
+.bar{flex:1;height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar > i{display:block;height:100%;background:var(--ok)}
+.bar > i.low{background:var(--warn)}
+
+.actions{display:flex;gap:10px;padding:14px 22px;border-top:1px solid var(--line);flex-wrap:wrap}
+textarea#amend{width:100%;min-height:110px;padding:12px;border:1px solid var(--line);
+               border-radius:9px;resize:vertical;margin:0 0 10px}
+pre#fhir{margin:0;padding:16px 22px;background:#0F172A;color:#E2E8F0;font-size:11.5px;
+         max-height:420px;overflow:auto;border-radius:0 0 14px 14px}
+.hidden{display:none !important}
+.note{font-size:12.5px;color:var(--muted);padding:0 22px 14px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Doctor's Dashboard</h1>
+    <div class="sub" id="sub">MediKiosk — SIH 2026 PS 26047</div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <label style="font-size:13px;opacity:.8">Date</label>
+    <input type="date" id="dateFilter" />
+    <button class="btn" id="refreshBtn">↻ Refresh</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div>
+    <div class="stats">
+      <div class="stat"><div class="n" id="stTotal">0</div><div class="l">Today</div></div>
+      <div class="stat danger"><div class="n" id="stEmerg">0</div><div class="l">Emergency</div></div>
+      <div class="stat warn"><div class="n" id="stWait">0</div><div class="l">Waiting</div></div>
+      <div class="stat"><div class="n" id="stSeen">0</div><div class="l">Seen</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Queue <span class="note" style="padding:0">emergencies first</span></h2>
+      <div class="toolbar">
+        <input type="search" id="search" placeholder="Search patient name…" style="flex:1" />
+      </div>
+      <table>
+        <thead><tr>
+          <th>Patient</th><th>Complaint</th><th>Triage</th><th>Status</th><th></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty hidden" id="noRows">No patients yet. Open <code>/kiosk</code> to add one.</div>
+    </div>
+  </div>
+
+  <div class="panel" id="detail">
+    <div class="empty" id="detailEmpty">Select a patient to see their history.</div>
+    <div id="detailBody" class="hidden">
+      <div id="detailFlags"></div>
+      <div class="summary" id="summaryBody"></div>
+      <div class="coverage" id="coverage"></div>
+      <div class="actions">
+        <button class="btn primary" id="regenBtn">Regenerate</button>
+        <button class="btn" id="specialistBtn">+ Specialist opinion</button>
+        <button class="btn" id="fhirBtn">View FHIR</button>
+        <button class="btn" id="pushBtn">Push to ABDM</button>
+        <button class="btn ok" id="seenBtn">Mark seen</button>
+      </div>
+      <div class="actions hidden" id="amendWrap" style="flex-direction:column;align-items:stretch">
+        <textarea id="amend" placeholder="Amend the summary before confirming…"></textarea>
+        <div style="display:flex;gap:10px">
+          <button class="btn ok" id="confirmBtn">Confirm as reviewed</button>
+          <button class="btn" id="cancelAmend">Cancel</button>
+        </div>
+      </div>
+      <div class="actions" id="amendToggleWrap">
+        <button class="btn" id="amendBtn">Review &amp; confirm…</button>
+        <span class="note" style="padding:0;align-self:center" id="confirmState"></span>
+      </div>
+      <pre id="fhir" class="hidden"></pre>
+      <div class="note hidden" id="fhirNote"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let ROWS = [];
+let CURRENT = null;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const text = await r.text();
+  let body = {}; try { body = text ? JSON.parse(text) : {}; } catch { body = { raw: text }; }
+  if (!r.ok) body._status = r.status;
+  return body;
+}
+const postJSON = (p, b) => api(p, { method: "POST",
+  headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) });
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* Minimal markdown renderer. Deliberately small and escape-first: the summary
+   contains patient-supplied text, so nothing is ever inserted unescaped. */
+function md(src) {
+  const lines = esc(src || "").split("\n");
+  let html = "", inList = false, inQuote = false;
+  const inline = (s) => s
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+    .replace(/_([^_\n]+)_/g, "<em>$1</em>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+  const closeList = () => { if (inList) { html += "</ul>"; inList = false; } };
+  const closeQuote = () => { if (inQuote) { html += "</blockquote>"; inQuote = false; } };
+
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    if (/^&gt;\s?/.test(line)) {
+      closeList();
+      if (!inQuote) { html += "<blockquote>"; inQuote = true; }
+      html += inline(line.replace(/^&gt;\s?/, "").replace(/^#+\s*/, "<strong>") ) + "<br>";
+      continue;
+    }
+    closeQuote();
+    if (/^---+$/.test(line)) { closeList(); html += "<hr>"; continue; }
+    if (/^#\s+/.test(line)) { closeList(); html += `<h1>${inline(line.slice(2))}</h1>`; continue; }
+    if (/^##\s+/.test(line)) { closeList(); html += `<h2>${inline(line.slice(3))}</h2>`; continue; }
+    if (/^-\s+/.test(line)) {
+      if (!inList) { html += "<ul>"; inList = true; }
+      html += `<li>${inline(line.slice(2))}</li>`; continue;
+    }
+    closeList();
+    if (line.trim()) html += `<p>${inline(line)}</p>`;
+  }
+  closeList(); closeQuote();
+  return html;
+}
+
+/* ── Queue ─────────────────────────────────────────────────────────── */
+async function load() {
+  const date = $("dateFilter").value;
+  ROWS = await api(`/api/bookings${date ? `?booking_date=${date}` : ""}`) || [];
+  render();
+}
+
+function render() {
+  const q = $("search").value.trim().toLowerCase();
+  const rows = ROWS.filter((r) => !q || (r.patient_name || "").toLowerCase().includes(q));
+
+  $("stTotal").textContent = ROWS.length;
+  $("stEmerg").textContent = ROWS.filter((r) => r.triage_level === "emergency").length;
+  $("stWait").textContent = ROWS.filter((r) => r.status !== "seen" && r.status !== "cancelled").length;
+  $("stSeen").textContent = ROWS.filter((r) => r.status === "seen").length;
+
+  $("noRows").classList.toggle("hidden", rows.length > 0);
+  $("rows").innerHTML = rows.map((r) => `
+    <tr class="${r.triage_level === "emergency" ? "emergency" : r.triage_level === "urgent" ? "urgent" : ""} ${CURRENT === r.id ? "sel" : ""}" data-id="${r.id}">
+      <td>
+        <strong>${esc(r.patient_name || "Unidentified")}</strong>
+        <div style="color:var(--muted);font-size:12.5px">
+          ${r.age ? esc(r.age) + "y " : ""}${esc(r.sex || "")}
+          ${r.token_number ? " · " + esc(r.token_number) : ""}
+        </div>
+      </td>
+      <td>${esc((r.chief_complaint || "—").slice(0, 70))}
+        <div style="color:var(--muted);font-size:12px">
+          ${r.docs ? `📄 ${r.docs}` : ""} ${r.flags ? `⚠ ${r.flags}` : ""}
+        </div>
+      </td>
+      <td><span class="pill ${esc(r.triage_level || "routine")}">${esc(r.triage_level || "routine")}</span></td>
+      <td><span class="pill ${esc(r.status)}">${esc(String(r.status).replace("_", " "))}</span></td>
+      <td><button class="btn sm" data-open="${r.id}">Open</button></td>
+    </tr>`).join("");
+
+  $("rows").querySelectorAll("tr").forEach((tr) => {
+    tr.onclick = () => open(parseInt(tr.dataset.id, 10));
+  });
+}
+
+/* ── Detail ────────────────────────────────────────────────────────── */
+async function open(id) {
+  CURRENT = id;
+  render();
+  $("detailEmpty").classList.add("hidden");
+  $("detailBody").classList.remove("hidden");
+  $("fhir").classList.add("hidden");
+  $("fhirNote").classList.add("hidden");
+  $("amendWrap").classList.add("hidden");
+  $("amendToggleWrap").classList.remove("hidden");
+  $("summaryBody").innerHTML = "<p>Loading…</p>";
+
+  const detail = await api(`/api/encounters/${id}`);
+  const flags = detail.red_flags || [];
+  $("detailFlags").innerHTML = flags.length ? `
+    <div class="alert">
+      <h3>⚠ ${esc(flags[0].severity)} — do not queue</h3>
+      <ul>${flags.map((f) =>
+        `<li><strong>${esc(f.symptom)}</strong> — ${esc(f.message)}
+         <em>(${f.detected_by === "rules" ? "rule engine" : "assistant"})</em></li>`).join("")}</ul>
+    </div>` : "";
+
+  let summary = await api(`/api/encounters/${id}/summary`);
+  if (summary._status === 404) summary = await postJSON(`/api/encounters/${id}/summary`, { purge: false });
+
+  $("summaryBody").innerHTML = md(summary.physician_text || summary.markdown || "No summary yet.");
+  $("amend").value = summary.physician_text || summary.markdown || "";
+  $("confirmState").textContent = summary.confirmed_at
+    ? `Confirmed by ${summary.confirmed_by} at ${summary.confirmed_at}`
+    : "Not yet reviewed";
+
+  const cov = detail.coverage || {};
+  const pct = cov.percent || 0;
+  $("coverage").innerHTML = `
+    <span>History coverage</span>
+    <span class="bar"><i class="${pct < 60 ? "low" : ""}" style="width:${pct}%"></i></span>
+    <strong>${cov.answered || 0}/${cov.required || 0} (${pct}%)</strong>`;
+
+  $("detail").scrollTop = 0;
+  window.__summaryId = summary.id || summary.summary_id;
+  // Remember what the draft said, so "confirmed unchanged" and "confirmed
+  // with amendments" stay distinguishable in the audit trail.
+  window.__summaryOriginal = summary.physician_text || summary.markdown || "";
+}
+
+$("regenBtn").onclick = async () => {
+  await postJSON(`/api/encounters/${CURRENT}/summary`, { purge: false });
+  open(CURRENT);
+};
+$("specialistBtn").onclick = async () => {
+  $("specialistBtn").textContent = "Consulting…";
+  await postJSON(`/api/encounters/${CURRENT}/summary`, { specialist: true, purge: false });
+  $("specialistBtn").textContent = "+ Specialist opinion";
+  open(CURRENT);
+};
+$("fhirBtn").onclick = async () => {
+  const r = await api(`/api/encounters/${CURRENT}/fhir`);
+  $("fhir").classList.remove("hidden");
+  $("fhirNote").classList.remove("hidden");
+  if (r._status === 403) {
+    $("fhir").textContent = "Refused: " + r.error;
+    $("fhirNote").textContent = "The record cannot be exported without live patient consent.";
+    return;
+  }
+  $("fhir").textContent = JSON.stringify(r.bundle, null, 2);
+  $("fhirNote").textContent =
+    `${r.bundle.entry.length} entries · structure ${r.structurally_valid ? "valid" : "INVALID"} · ` +
+    "profile conformance requires the HL7 validator against the NRCeS IG.";
+};
+$("pushBtn").onclick = async () => {
+  const r = await postJSON(`/api/encounters/${CURRENT}/push`);
+  alert(r.error ? r.error :
+    `${r.note}\n\nEntries: ${r.entries}\nStructurally valid: ${r.structurally_valid}`);
+};
+$("seenBtn").onclick = async () => {
+  await api(`/api/encounters/${CURRENT}/status`, { method: "PATCH",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "seen" }) });
+  load();
+};
+$("amendBtn").onclick = () => {
+  $("amendWrap").classList.remove("hidden");
+  $("amendToggleWrap").classList.add("hidden");
+};
+$("cancelAmend").onclick = () => {
+  $("amendWrap").classList.add("hidden");
+  $("amendToggleWrap").classList.remove("hidden");
+};
+$("confirmBtn").onclick = async () => {
+  const edited = $("amend").value.trim() !== (window.__summaryOriginal || "").trim();
+  await postJSON(`/api/summaries/${window.__summaryId}/confirm`, {
+    confirmed_by: "Physician",
+    physician_text: edited ? $("amend").value : null,
+  });
+  $("amendWrap").classList.add("hidden");
+  $("amendToggleWrap").classList.remove("hidden");
+  open(CURRENT);
+};
+
+$("refreshBtn").onclick = load;
+$("search").oninput = render;
+$("dateFilter").onchange = load;
+
+load();
+setInterval(load, 12000);   // the queue changes while the doctor reads
+</script>
+</body>
+</html>

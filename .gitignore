@@ -1,0 +1,18 @@
+# Secrets
+.env
+
+# Virtualenv
+.venv/
+__pycache__/
+*.pyc
+
+# Runtime data -- patient records, uploads, synthesized audio, logs.
+# Never commit any of this: it is health data.
+tmp/
+
+# Pre-rendered prompt audio is a build artefact. It is safe to commit (it
+# contains only the fixed script, no patient data) and doing so means a fresh
+# clone can speak without spending TTS credit -- but it is large, so it is
+# ignored by default. Remove these two lines if you want it in the repo.
+web/audio/*/
+web/audio/manifest.json
