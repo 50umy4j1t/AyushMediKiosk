@@ -347,8 +347,38 @@ const UI = {
     listening: "Listening…", couldNot: "Sorry, I could not understand. Please say that again.",
     confirm: "Did I hear that correctly?",
   },
+  "bn-IN": {
+    consentTitle: "শুরু করার আগে",
+    consentLead: "আমরা আপনার শরীর সম্পর্কে জিজ্ঞাসা করব এবং ডাক্তারের জন্য লিখে রাখব।",
+    c1: "আপনার উত্তর কেবল আজকের ডাক্তারের কাছে যাবে।",
+    c2: "লেখা হয়ে গেলেই আপনার কণ্ঠস্বর মুছে ফেলা হয়।",
+    c3: "আপনি যে কোনো সময় থামতে পারেন এবং যে কোনো প্রশ্ন এড়িয়ে যেতে পারেন।",
+    c4: "আপনি কর্মীদের বলে আপনার রেকর্ড মুছে ফেলতে পারেন।",
+    consentLegal: "ডিজিটাল পার্সোনাল ডেটা প্রোটেকশন আইন, ২০২৩ অনুযায়ী সম্মতি। ৩০ দিন বৈধ।",
+    agree: "আমি সম্মত — শুরু করুন", decline: "আমি সম্মত নই", listen: "🔊 শুনুন",
+    idTitle: "আজ কে এসেছেন?", name: "নাম", age: "বয়স", sex: "লিঙ্গ",
+    abha: "আভা নম্বর (ऐচ্ছিক)", start: "শুরু করুন",
+    typed: "আপনার উত্তর লিখুন…", send: "পাঠান", docs: "📄 রিপোর্ট যোগ করুন", done: "শেষ",
+    speak: "বলুন", stop: "থামুন",
+    vitalsTitle: "সেন্সরে আঙুল রাখুন", vitalsLead: "আঙুল আলতো করে রাখুন আর স্থির থাকুন।",
+    capture: "রিডিং নিন", skip: "এড়িয়ে যান",
+    doneTitle: "ধন্যবাদ",
+    doneLead: "আপনার তথ্য ডাক্তারের কাছে পাঠানো হয়েছে। অনুগ্রহ করে বসুন, আপনাকে ডাকা হবে।",
+    next: "পরবর্তী রোগী",
+    greeting: "নমস্কার! আমি আপনার শরীর সম্পর্কে কয়েকটি প্রশ্ন করব। আপনি বলতে পারেন অথবা লিখতে পারেন।",
+    listening: "শুনছি…", couldNot: "দুঃখিত, বুঝতে পারিনি। অনুগ্রহ করে আবার বলুন।",
+    confirm: "আমি কি ঠিক শুনেছি?",
+  },
 };
-const t = (k) => (UI[S.lang] || UI["en-IN"])[k] ?? UI["en-IN"][k] ?? k;
+
+/* Which language the on-screen text is ACTUALLY in. config.UI_LANGUAGES gates
+   the picker to these, but this stays as a belt-and-braces fallback so chrome
+   is never spoken with the wrong voice -- an English sentence read aloud by a
+   Bengali voice is worse than either one alone. */
+const uiLang = () => (UI[S.lang] ? S.lang : "en-IN");
+const t = (k) => UI[uiLang()][k] ?? UI["en-IN"][k] ?? k;
+/* Speak a UI string in the language that string is actually written in. */
+const speakUI = (k) => speak(t(k), uiLang());
 
 /* ── Helpers ───────────────────────────────────────────────────────── */
 const $ = (id) => document.getElementById(id);
@@ -383,10 +413,11 @@ function bubble(text, kind = "bot") {
 
 /* Speech out. Failure is never fatal — the text is already on screen, and a
    kiosk that dies because TTS is unavailable is worse than a silent one. */
-async function speak(text) {
+async function speak(text, languageCode) {
   if (!text) return;
   try {
-    const r = await postJSON("/api/speak", { text, language_code: S.lang });
+    const r = await postJSON("/api/speak",
+      { text, language_code: languageCode || S.lang });
     if (r.audio_url) { S.audio.src = r.audio_url; await S.audio.play().catch(() => {}); }
   } catch { /* silent by design */ }
 }
@@ -452,7 +483,7 @@ async function setLanguage(code, { announce = false } = {}) {
   if (announce && S.step === 3) {
     const name = (S.languages.find((l) => l.code === code) || {}).endonym || code;
     bubble(`🌐 ${name}`, "sys");
-    speak(t("greeting"));
+    speakUI("greeting");
   }
   return previous;
 }
@@ -460,7 +491,7 @@ async function setLanguage(code, { announce = false } = {}) {
 const pickInitial = (l) => {
   setLanguage(l.code);
   show(1);
-  speak(t("consentLead"));
+  speakUI("consentLead");
 };
 
 const pickLater = (l) => {
@@ -488,7 +519,7 @@ $("langSheet").onclick = (e) => {
 
 /* ── 2. Consent ────────────────────────────────────────────────────── */
 $("listenConsent").onclick = () =>
-  speak([t("consentLead"), t("c1"), t("c2"), t("c3"), t("c4")].join(". "));
+  speak([t("consentLead"), t("c1"), t("c2"), t("c3"), t("c4")].join(". "), uiLang());
 
 $("agreeBtn").onclick = () => { S.consentPending = true; show(2); };
 $("declineBtn").onclick = () => {
@@ -534,7 +565,7 @@ $("startBtn").onclick = async () => {
 
     show(3);
     bubble(t("greeting"), "bot");
-    speak(t("greeting"));
+    speakUI("greeting");
   } finally {
     S.busy = false;
     $("startBtn").textContent = t("start");
@@ -657,7 +688,7 @@ $("micBtn").onclick = async () => {
         await setLanguage(r.language, { announce: true });
       }
 
-      if (!r.transcript) { bubble(t("couldNot"), "sys"); speak(t("couldNot")); return; }
+      if (!r.transcript) { bubble(t("couldNot"), "sys"); speakUI("couldNot"); return; }
       if (r.needs_confirmation) {
         // Sarvam's measured insertion rate on Indian clinical audio is high
         // enough that a shaky transcript must be confirmed, never assumed.
@@ -738,7 +769,7 @@ async function finish() {
     $("doneFlag").classList.remove("hidden");
     $("doneFlag").textContent = "⚠ Staff have been alerted — please stay here.";
   }
-  speak(t("doneLead"));
+  speakUI("doneLead");
 }
 
 $("newPatientBtn").onclick = () => location.reload();

@@ -130,6 +130,14 @@ SUPPORTED_LANGUAGES = [
 LANGUAGE_CODES = [code for code, _, _ in SUPPORTED_LANGUAGES]
 DEFAULT_LANGUAGE = "hi-IN"
 
+# Languages the KIOSK UI is actually translated into. The picker offers only
+# these, because a language whose buttons silently fall back to English is
+# worse than one that is not offered -- the patient taps their own script and
+# gets an English screen. The agent still CONVERSES in any of the 11 above
+# (speech auto-detect handles that); this list gates the on-screen chrome.
+# To add one: translate its block in web/i18n.json, then add the code here.
+UI_LANGUAGES = ["hi-IN", "en-IN", "bn-IN"]
+
 # --- Kiosk ---------------------------------------------------------------
 KIOSK_ID = os.getenv("MEDIKIOSK_ID", "kiosk-01")
 DEPARTMENT = os.getenv("MEDIKIOSK_DEPARTMENT", "Ayurveda OPD")

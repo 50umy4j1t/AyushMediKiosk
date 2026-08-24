@@ -192,8 +192,17 @@ def register(app: FastAPI) -> None:
 
     @app.get("/api/languages")
     async def languages():
+        """Languages the kiosk picker offers.
+
+        Only the ones whose on-screen text is actually translated. Offering a
+        language whose buttons fall back to English means the patient taps
+        their own script and gets an English screen -- worse than not offering
+        it. config.SUPPORTED_LANGUAGES (all 11) still governs what the agent
+        can speak and what /api/speak accepts.
+        """
         return _json([{"code": c, "endonym": e, "english": n}
-                      for c, e, n in config.SUPPORTED_LANGUAGES])
+                      for c, e, n in config.SUPPORTED_LANGUAGES
+                      if c in config.UI_LANGUAGES])
 
     # --- Ontology (drives the touch UI) ----------------------------------
 
