@@ -324,6 +324,7 @@ const UI = {
     greeting: "नमस्ते! मैं आपसे आपकी सेहत के बारे में कुछ सवाल पूछूँगी। आप बोल सकते हैं या लिख सकते हैं।",
     listening: "सुन रही हूँ…", couldNot: "माफ़ कीजिए, समझ नहीं आया। कृपया दोबारा कहें।",
     confirm: "क्या मैंने सही सुना?",
+    sheetNote: "आप इसे कभी भी बदल सकते हैं।",
   },
   "en-IN": {
     consentTitle: "Before we begin",
@@ -346,6 +347,7 @@ const UI = {
     greeting: "Hello! I will ask you a few questions about your health. You can speak or type.",
     listening: "Listening…", couldNot: "Sorry, I could not understand. Please say that again.",
     confirm: "Did I hear that correctly?",
+    sheetNote: "You can change this at any time.",
   },
   "bn-IN": {
     consentTitle: "শুরু করার আগে",
@@ -368,6 +370,7 @@ const UI = {
     greeting: "নমস্কার! আমি আপনার শরীর সম্পর্কে কয়েকটি প্রশ্ন করব। আপনি বলতে পারেন অথবা লিখতে পারেন।",
     listening: "শুনছি…", couldNot: "দুঃখিত, বুঝতে পারিনি। অনুগ্রহ করে আবার বলুন।",
     confirm: "আমি কি ঠিক শুনেছি?",
+    sheetNote: "আপনি যে কোনো সময় এটি পরিবর্তন করতে পারেন।",
   },
 };
 
@@ -507,9 +510,7 @@ async function initLanguages() {
 
 $("langBtn").onclick = () => {
   buildLangGrid($("langGridSheet"), pickLater);
-  $("sheetNote").textContent =
-    "You can change this at any time. Buttons show in Hindi or English; " +
-    "the assistant will still talk with you in the language you choose.";
+  $("sheetNote").textContent = t("sheetNote");
   $("langSheet").classList.remove("hidden");
 };
 $("closeSheet").onclick = () => $("langSheet").classList.add("hidden");
@@ -779,6 +780,9 @@ $("restartBtn").onclick = () => { if (confirm("Start over?")) location.reload();
 (async function boot() {
   applyLanguage();
   await initLanguages();
+  // Again, now that S.languages is populated -- the first call could not
+  // resolve the endonym for the header button and showed the raw code.
+  applyLanguage();
   const health = await api("/api/health");
   if (health.config) {
     const dept = /vitals=(\w+)/.exec(health.config);

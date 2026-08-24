@@ -87,9 +87,9 @@ signup credit, plus translation billed separately — the estimator warns about 
 uv run python os_app.py
 ```
 
-- Patient kiosk: <http://localhost:7777/kiosk>
-- Doctor dashboard: <http://localhost:7777/doctor>
-- API docs: <http://localhost:7777/docs>
+- Patient kiosk: <http://localhost:8047/kiosk>
+- Doctor dashboard: <http://localhost:8047/doctor>
+- API docs: <http://localhost:8047/docs>
 
 Both pages are served from the AgentOS app itself, which is what avoids CORS entirely
 — Agno ships no CORS configuration.

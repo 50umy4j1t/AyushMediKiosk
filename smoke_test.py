@@ -18,7 +18,7 @@ import time
 import urllib.error
 import urllib.request
 
-BASE = "http://localhost:7777"
+BASE = "http://localhost:8047"
 HINDI = "नमस्ते, मुझे तीन दिन से बुखार और खाँसी है"
 EMERGENCY = "मुझे सीने में दर्द है और साँस नहीं आ रही"
 

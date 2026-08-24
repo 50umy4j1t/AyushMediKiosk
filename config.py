@@ -145,7 +145,7 @@ DEPARTMENT = os.getenv("MEDIKIOSK_DEPARTMENT", "Ayurveda OPD")
 AGENT_ID = "kiosk"
 AGENT_NAME = "MediKiosk Intake"
 WORKFLOW_ID = "speak"
-OS_PORT = int(os.getenv("MEDIKIOSK_PORT", "7777"))
+OS_PORT = int(os.getenv("MEDIKIOSK_PORT", "8047"))
 
 # --- Vitals --------------------------------------------------------------
 # Hardware is not in hand. "mock" keeps the kiosk card, the DB rows and the
