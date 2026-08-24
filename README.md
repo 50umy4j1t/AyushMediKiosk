@@ -34,6 +34,7 @@ Uses [uv](https://docs.astral.sh/uv/). From inside `47/`:
 uv venv
 uv pip install -r requirements.txt
 uv run python db.py --init
+
 ```
 
 Copy `.env.example` to `.env` and fill in:
