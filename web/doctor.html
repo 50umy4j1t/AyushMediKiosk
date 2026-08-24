@@ -6,133 +6,219 @@
 <title>MediKiosk — Doctor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet" />
 <style>
-/* The physician has seconds, not minutes. Ordering is the whole design:
-   emergencies first, then the summary, then everything else. */
+/* Standard app chrome: solid neutral surfaces, subtle borders, no glow.
+   Ordering is still the whole design — emergencies first, then the
+   summary, then everything else — the styling just gets out of the way. */
 :root{
-  --bg:#F8FAFC; --card:#fff; --ink:#0F172A; --muted:#64748B; --line:#E2E8F0;
-  --brand:#1D4ED8; --ok:#15803D; --warn:#B45309; --danger:#B91C1C;
-  --danger-bg:#FEF2F2; --amber-bg:#FFFBEB;
+  --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --brand:#2563eb; --brand-dark:#1d4ed8; --brand-bg:#dbeafe;
+  --ok:#166534; --ok-bg:#dcfce7;
+  --warn:#9a3412; --warn-bg:#ffedd5;
+  --danger:#991b1b; --danger-bg:#fee2e2;
+  --header-bg:#0f172a;
+  --surface2:#f1f5f9; --input-bg:#ffffff;
+  --shadow:0 1px 3px rgba(0,0,0,.1);
+  --font-sans:"Inter","Noto Sans Devanagari",system-ui,"Segoe UI",sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+html:not([data-theme="dark"]) body{
+  background:linear-gradient(160deg,#eff6ff 0%,#e0edff 45%,#dbe9fb 100%);
+  background-attachment:fixed;
+}
+html[data-theme="dark"]{
+  --bg:#0f172a; --card:#1e293b; --ink:#e2e8f0; --muted:#94a3b8; --line:#334155;
+  --brand:#3b82f6; --brand-dark:#60a5fa; --brand-bg:rgba(59,130,246,.16);
+  --ok:#4ade80; --ok-bg:rgba(74,222,128,.14);
+  --warn:#fb923c; --warn-bg:rgba(251,146,60,.14);
+  --danger:#f87171; --danger-bg:rgba(248,113,113,.14);
+  --header-bg:#020617;
+  --surface2:#273449; --input-bg:#1e293b;
+  --shadow:0 1px 3px rgba(0,0,0,.4);
+  color-scheme:dark;
 }
 *{box-sizing:border-box;margin:0;padding:0}
+*:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:4px}
+html{transition:background-color .2s ease}
 body{
-  background:var(--bg);color:var(--ink);
-  font-family:"Inter","Noto Sans Devanagari",system-ui,"Segoe UI",sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--font-sans);
   font-size:15px;line-height:1.55;
+  min-height:100vh;
+  transition:background-color .2s ease,color .2s ease;
 }
+.panel,.stat,.btn,.pill,.token,input,textarea{transition:background-color .15s ease,color .15s ease,border-color .15s ease}
 header{
-  background:#0F172A;color:#fff;padding:16px 24px;
+  background:var(--header-bg);color:#e2e8f0;padding:16px 24px;
   display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  border-bottom:1px solid rgba(255,255,255,.08);
 }
-header h1{font-size:20px;font-weight:800;letter-spacing:-.01em}
-header .sub{font-size:13px;opacity:.7}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-mark{
+  width:38px;height:38px;border-radius:10px;flex:none;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);
+  display:flex;align-items:center;justify-content:center;color:var(--brand);
+}
+header h1{font-size:19px;font-weight:600;letter-spacing:-.01em}
+header .sub{
+  font-size:12px;color:rgba(226,232,240,.6);margin-top:2px;
+}
+.header-controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.live{display:flex;align-items:center;gap:7px;font-size:12.5px;color:rgba(226,232,240,.65)}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;animation:blink 2.4s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion: reduce){.live-dot{animation:none}}
+header label{font-size:12.5px;color:rgba(226,232,240,.7)}
+header input[type=date]{
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);
+  color:#e2e8f0;border-radius:8px;padding:7px 10px;color-scheme:dark;
+}
+header .btn{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16);color:#e2e8f0}
+header .btn:hover{background:rgba(255,255,255,.12)}
+.theme-toggle{display:flex;align-items:center;justify-content:center;width:50px;height:50px;padding:0}
+.theme-toggle svg{width:30px;height:30px}
+
 .wrap{max-width:1500px;margin:0 auto;padding:24px;display:grid;
       grid-template-columns:minmax(420px,1fr) minmax(460px,1.15fr);gap:24px;align-items:start}
 @media (max-width:1150px){.wrap{grid-template-columns:1fr}}
 
 .stats{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:18px}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;
-      padding:14px 18px;flex:1;min-width:120px}
-.stat .n{font-size:28px;font-weight:800;line-height:1}
-.stat .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+.stat{background:var(--card);border:1px solid var(--line);
+      border-radius:10px;padding:14px 18px;flex:1;min-width:120px;
+      box-shadow:var(--shadow)}
+.stat .n{font-size:27px;font-weight:700;line-height:1;color:var(--ink)}
+.stat .l{font-size:12px;color:var(--muted);margin-top:5px}
 .stat.danger .n{color:var(--danger)}
 .stat.warn .n{color:var(--warn)}
+.stat.ok .n{color:var(--ok)}
 
-.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.panel > h2{font-size:15px;font-weight:700;padding:14px 18px;border-bottom:1px solid var(--line);
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+       box-shadow:var(--shadow)}
+.panel > h2{font-size:14.5px;font-weight:600;padding:14px 18px;border-bottom:1px solid var(--line);
             display:flex;align-items:center;justify-content:space-between;gap:12px}
+.panel > h2 .note{font-size:12px;color:var(--muted);font-weight:400}
 .toolbar{display:flex;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 input,select,textarea,button{font-family:inherit;font-size:14px}
-input[type=date],input[type=search],select{padding:8px 12px;border:1px solid var(--line);border-radius:8px}
+input[type=date],input[type=search],select{
+  padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg);color:var(--ink)
+}
+input[type=search]:focus,input[type=date]:focus{border-color:var(--brand)}
 
 table{width:100%;border-collapse:collapse}
-th{background:#F1F5F9;font-size:11px;text-transform:uppercase;letter-spacing:.06em;
-   color:var(--muted);text-align:left;padding:10px 14px;font-weight:700}
+th{background:var(--surface2);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;
+   color:var(--muted);text-align:left;padding:10px 14px;font-weight:600}
 td{padding:12px 14px;border-top:1px solid var(--line);vertical-align:top}
-tbody tr{cursor:pointer}
-tbody tr:hover{background:#F8FAFC}
-tbody tr.sel{background:#EFF6FF;box-shadow:inset 3px 0 0 var(--brand)}
+tbody tr{cursor:pointer;transition:background .12s ease}
+tbody tr:hover{background:var(--surface2)}
+tbody tr.sel{background:var(--brand-bg)}
+tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--brand)}
 tbody tr.emergency{background:var(--danger-bg)}
-tbody tr.emergency:hover{background:#FEE2E2}
-tbody tr.urgent{background:var(--amber-bg)}
+tbody tr.emergency:hover{background:var(--danger-bg);filter:brightness(.98)}
+tbody tr.urgent{background:var(--warn-bg)}
 
-.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;
-      font-weight:700;text-transform:uppercase;letter-spacing:.04em}
-.pill.emergency{background:var(--danger);color:#fff}
-.pill.urgent{background:#F59E0B;color:#3B2600}
-.pill.routine{background:#E2E8F0;color:var(--muted)}
-.pill.submitted{background:#DBEAFE;color:#1E40AF}
-.pill.seen{background:#DCFCE7;color:#14532D}
-.pill.in_progress{background:#FEF3C7;color:#78350F}
+.token{
+  display:inline-block;font-family:var(--font-mono);font-size:11px;font-weight:500;
+  color:var(--muted);background:var(--surface2);
+  border:1px solid var(--line);border-radius:5px;padding:1px 6px;
+}
 
-.btn{padding:9px 16px;border-radius:9px;border:1px solid var(--line);
-     background:#fff;cursor:pointer;font-weight:600}
-.btn:hover{background:#F1F5F9}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;
+      font-weight:500}
+.pill.emergency{background:var(--danger-bg);color:var(--danger)}
+.pill.urgent{background:var(--warn-bg);color:var(--warn)}
+.pill.routine{background:var(--ok-bg);color:var(--ok)}
+.pill.submitted{background:var(--brand-bg);color:var(--brand-dark)}
+.pill.seen{background:var(--ok-bg);color:var(--ok)}
+.pill.in_progress{background:var(--warn-bg);color:var(--warn)}
+
+.btn{padding:9px 16px;border-radius:8px;border:1px solid var(--line);
+     background:var(--card);cursor:pointer;font-weight:600;color:var(--ink);transition:background .12s ease}
+.btn:hover{background:var(--surface2)}
 .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+.btn.primary:hover{background:var(--brand-dark)}
 .btn.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+.btn.ok:hover{filter:brightness(.93)}
 .btn.sm{padding:5px 11px;font-size:12.5px}
 
 #detail{max-height:calc(100dvh - 130px);overflow-y:auto}
 .empty{padding:60px 24px;text-align:center;color:var(--muted)}
 
 .alert{background:var(--danger-bg);border-left:5px solid var(--danger);
-       padding:14px 18px;color:#7F1D1D}
-.alert h3{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+       padding:14px 18px;color:var(--danger)}
+.alert h3{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;margin-bottom:6px}
 .alert ul{margin:0;padding-left:18px}
 
 .summary{padding:20px 22px;font-size:15px}
-.summary h1{font-size:20px;margin:14px 0 8px}
-.summary h2{font-size:15px;margin:18px 0 6px;padding-bottom:5px;border-bottom:1px solid var(--line);
-            text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
+.summary h1{font-size:19px;margin:14px 0 8px;font-weight:700}
+.summary h2{font-size:13px;margin:18px 0 6px;padding-bottom:5px;border-bottom:1px solid var(--line);
+            text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600}
 .summary ul{margin:6px 0 6px 20px}
 .summary li{margin:3px 0}
 .summary blockquote{background:var(--danger-bg);border-left:4px solid var(--danger);
-                    padding:12px 16px;margin:12px 0;color:#7F1D1D}
-.summary code{background:#F1F5F9;padding:1px 5px;border-radius:4px}
+                    padding:12px 16px;margin:12px 0;color:var(--danger)}
+.summary code{background:var(--surface2);padding:1px 5px;border-radius:4px;font-family:var(--font-mono)}
 .summary hr{border:none;border-top:1px solid var(--line);margin:16px 0}
 .summary strong{font-weight:700}
 .summary em{color:var(--muted);font-style:normal;font-size:13.5px}
 
-.coverage{display:flex;align-items:center;gap:10px;padding:10px 22px;background:#F8FAFC;
+.coverage{display:flex;align-items:center;gap:10px;padding:10px 22px;background:var(--surface2);
           border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:13px}
-.bar{flex:1;height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.coverage strong{font-weight:600}
+.bar{flex:1;height:7px;background:var(--line);border-radius:99px;overflow:hidden}
 .bar > i{display:block;height:100%;background:var(--ok)}
 .bar > i.low{background:var(--warn)}
 
 .actions{display:flex;gap:10px;padding:14px 22px;border-top:1px solid var(--line);flex-wrap:wrap}
 textarea#amend{width:100%;min-height:110px;padding:12px;border:1px solid var(--line);
-               border-radius:9px;resize:vertical;margin:0 0 10px}
-pre#fhir{margin:0;padding:16px 22px;background:#0F172A;color:#E2E8F0;font-size:11.5px;
-         max-height:420px;overflow:auto;border-radius:0 0 14px 14px}
+               border-radius:9px;resize:vertical;margin:0 0 10px;font-family:var(--font-sans)}
+textarea#amend:focus{border-color:var(--brand)}
+pre#fhir{margin:0;padding:16px 22px;background:var(--header-bg);color:#DCE6E1;font-size:11.5px;
+         font-family:var(--font-mono);max-height:420px;overflow:auto;border-radius:0 0 12px 12px}
 .hidden{display:none !important}
-.note{font-size:12.5px;color:var(--muted);padding:0 22px 14px}
+.note{font-size:12px;color:var(--muted);padding:0 22px 14px}
+#confirmState{font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
 <header>
-  <div>
-    <h1>Doctor's Dashboard</h1>
-    <div class="sub" id="sub">MediKiosk — SIH 2026 PS 26047</div>
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 48 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0 12h9l4-9 7 20 5-14 3 7h20" stroke="currentColor" stroke-width="2.4"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div>
+      <h1>Doctor's Dashboard</h1>
+      <div class="sub" id="sub">MediKiosk — SIH 2026 PS 26047</div>
+    </div>
   </div>
-  <div style="display:flex;gap:10px;align-items:center">
+  <div class="header-controls">
+    <span class="live"><span class="live-dot" aria-hidden="true"></span>live queue</span>
     <label style="font-size:13px;opacity:.8">Date</label>
     <input type="date" id="dateFilter" />
     <button class="btn" id="refreshBtn">↻ Refresh</button>
+    <button class="btn theme-toggle" id="themeToggle" type="button" title="Toggle light / dark theme" aria-label="Toggle light or dark theme">
+      <svg id="iconSun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M2.5 12H5M19 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+      <svg id="iconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z"/></svg>
+    </button>
   </div>
 </header>
 
 <div class="wrap">
   <div>
     <div class="stats">
-      <div class="stat"><div class="n" id="stTotal">0</div><div class="l">Today</div></div>
+      <div class="stat brand"><div class="n" id="stTotal">0</div><div class="l">Today</div></div>
       <div class="stat danger"><div class="n" id="stEmerg">0</div><div class="l">Emergency</div></div>
       <div class="stat warn"><div class="n" id="stWait">0</div><div class="l">Waiting</div></div>
-      <div class="stat"><div class="n" id="stSeen">0</div><div class="l">Seen</div></div>
+      <div class="stat ok"><div class="n" id="stSeen">0</div><div class="l">Seen</div></div>
     </div>
 
     <div class="panel">
-      <h2>Queue <span class="note" style="padding:0">emergencies first</span></h2>
+      <h2>Queue <span class="note">emergencies first</span></h2>
       <div class="toolbar">
         <input type="search" id="search" placeholder="Search patient name…" style="flex:1" />
       </div>
@@ -181,6 +267,24 @@ pre#fhir{margin:0;padding:16px 22px;background:#0F172A;color:#E2E8F0;font-size:1
 const $ = (id) => document.getElementById(id);
 let ROWS = [];
 let CURRENT = null;
+
+/* ── Theme ─────────────────────────────────────────────────────────── */
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  localStorage.setItem("mk-theme", t);
+
+  // Button shows the icon of the CURRENT theme (moon in dark mode, sun in light mode).
+$("iconMoon").classList.toggle("hidden", t !== "dark");
+$("iconSun").classList.toggle("hidden", t === "dark");
+}
+(function initTheme() {
+  const stored = localStorage.getItem("mk-theme");
+  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  applyTheme(stored || (prefersDark ? "dark" : "light"));
+})();
+$("themeToggle").onclick = () => {
+  applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+};
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
@@ -252,9 +356,9 @@ function render() {
     <tr class="${r.triage_level === "emergency" ? "emergency" : r.triage_level === "urgent" ? "urgent" : ""} ${CURRENT === r.id ? "sel" : ""}" data-id="${r.id}">
       <td>
         <strong>${esc(r.patient_name || "Unidentified")}</strong>
-        <div style="color:var(--muted);font-size:12.5px">
+        <div style="color:var(--muted);font-size:12.5px;margin-top:2px">
           ${r.age ? esc(r.age) + "y " : ""}${esc(r.sex || "")}
-          ${r.token_number ? " · " + esc(r.token_number) : ""}
+          ${r.token_number ? ` <span class="token">${esc(r.token_number)}</span>` : ""}
         </div>
       </td>
       <td>${esc((r.chief_complaint || "—").slice(0, 70))}
