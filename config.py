@@ -151,8 +151,10 @@ OS_PORT = int(os.getenv("MEDIKIOSK_PORT", "8047"))
 # Hardware is not in hand. "mock" keeps the kiosk card, the DB rows and the
 # FHIR Observations genuinely exercised; "serial" is the drop-in for later.
 VITALS_SOURCE = os.getenv("MEDIKIOSK_VITALS", "mock").strip().lower()
-SERIAL_PORT = os.getenv("MEDIKIOSK_SERIAL_PORT", "COM3")
-SERIAL_BAUD = int(os.getenv("MEDIKIOSK_SERIAL_BAUD", "115200"))
+# Defaults match the sketch in heartrate.py: an Arduino UNO + MAX30102 at
+# 9600 baud emitting "READY", "ERROR", or "<bpm>,<spo2>" per line.
+SERIAL_PORT = os.getenv("MEDIKIOSK_SERIAL_PORT", "COM5")
+SERIAL_BAUD = int(os.getenv("MEDIKIOSK_SERIAL_BAUD", "9600"))
 
 
 def ensure_dirs() -> None:

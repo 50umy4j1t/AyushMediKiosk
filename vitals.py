@@ -1,33 +1,35 @@
-"""Vitals capture, behind a seam. Hardware is deferred.
+"""Vitals capture, behind a seam.
 
+    python vitals.py                   # self-check (mock)
     python vitals.py --watch 10        # 10 readings from the configured source
     python vitals.py --record 1        # capture one reading against encounter 1
 
-The sensor is not in hand yet, so only MockVitalsSource is wired up. It emits
-the SAME frame shape the Arduino will, so the kiosk card, the database rows
-and the FHIR Observations are all genuinely exercised now and none of them
-change when the hardware arrives:
+Two sources, same frame shape, chosen by MEDIKIOSK_VITALS:
+
+    mock      plausible physiology, no hardware. The default.
+    serial    a real MAX30102 on an Arduino UNO.
 
     {"t": 12345, "bpm": 72, "spo2": 98, "valid": true, "finger": true, "err": ""}
 
-WHEN THE SENSOR ARRIVES
-Buy a MAX30102 breakout, not a MAX30210 -- despite the similar name, MAX30210
-is a discontinued *temperature* sensor in a 0.97 mm die-scale package with no
-hobby breakout. The optical heart-rate part glows red/green when powered and
-has a clear window; a temperature part has neither.
+RUNNING THE REAL SENSOR
+    set MEDIKIOSK_VITALS=serial
+    set MEDIKIOSK_SERIAL_PORT=COM5      (whatever the Arduino enumerates as)
+    set MEDIKIOSK_SERIAL_BAUD=9600
 
-Then: flash arduino/vitals.ino (SparkFun MAX3010x library -- note its class is
-called MAX30105 even on a MAX30102 board), set MEDIKIOSK_VITALS=serial and
-MEDIKIOSK_SERIAL_PORT=COMn, and implement SerialVitalsSource below. BPM and
-SpO2 are computed on the Arduino; the host only parses lines. Two gotchas
-worth writing down now: opening the port asserts DTR and reboots the board, so
-sleep ~2s and flush before reading; and buffer on b"\\n" keeping the partial
-tail, because serial reads arrive torn mid-line.
+SerialVitalsSource parses the protocol the sketch in heartrate.py emits --
+"READY", "ERROR", or "<bpm>,<spo2>" per line at 9600 baud. It is written
+against that sketch specifically; change one and change the other.
 
-NOTHING HERE IS A MEDICAL MEASUREMENT. A hobby pulse oximeter is not a
-cleared device, Maxim's SpO2 algorithm is only meaningful roughly 80-100%, and
-readings are dominated by how the finger is mounted. Every row records its
-source so a mock or a toy sensor can never be mistaken for a clinical vital.
+Nothing blocks if the sensor is absent: the reader retries on a background
+thread, so the board can be plugged in after the kiosk is already running, and
+`read()` reports WHY there is no reading (no_device, no_sensor, no_pyserial,
+no_finger) rather than silently returning zeros.
+
+NOTHING HERE IS A MEDICAL MEASUREMENT. A hobby pulse oximeter is not a cleared
+device, Maxim's SpO2 algorithm is only meaningful roughly 80-100%, and readings
+are dominated by how the finger is mounted -- a strap beats pinching it between
+two fingers by a wide margin. Every row records its source so a mock or a toy
+sensor can never be mistaken for a clinical vital.
 """
 
 from __future__ import annotations
@@ -111,20 +113,137 @@ class MockVitalsSource(VitalsSource):
 
 
 class SerialVitalsSource(VitalsSource):
-    """MAX30102 over USB serial. Not implemented -- no hardware yet.
+    """MAX30102 on an Arduino UNO over USB serial.
 
-    Kept as a named class so the seam is visible and config already routes to
-    it; see the module docstring for what implementing it involves.
+    Speaks the protocol the sketch in heartrate.py actually emits -- one line
+    at a time at 9600 baud:
+
+        READY            sensor initialised
+        ERROR            MAX30102 not detected
+        <bpm>,<spo2>     a reading, both floats
+
+    Written against THAT sketch, not the SparkFun JSON examples: the line
+    format, the baud rate and the absence of any finger-present flag all come
+    from it. If the sketch changes, this parser changes with it.
+
+    Runs on a background thread so a stalled or unplugged sensor can never
+    block a request. It handles three failures that really happen on a kiosk:
+
+      * Opening the port resets an UNO (DTR is wired to reset), so the first
+        ~2s is bootloader noise. Sleep, then flush.
+      * Serial delivers torn lines. Buffer on the newline, keep the tail.
+      * Someone kicks the USB cable. The outer loop reconnects forever, so the
+        sensor can also be plugged in AFTER the kiosk has started.
     """
 
     name = "serial"
 
+    # No reading for this long means the sensor is not usable right now.
+    STALE_AFTER = 4.0
+
     def __init__(self, port: str | None = None, baud: int | None = None):
-        raise NotImplementedError(
-            "SerialVitalsSource is not implemented -- the MAX30102 is not in "
-            "hand yet. Run with MEDIKIOSK_VITALS=mock. See the module "
-            "docstring for the implementation notes."
-        )
+        self.port = port or config.SERIAL_PORT
+        self.baud = baud or config.SERIAL_BAUD
+        self._latest: dict | None = None
+        self._status = "connecting"   # connecting|ready|no_sensor|no_device|no_pyserial
+        self._stop = threading.Event()
+        self._started = time.time()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def _run(self) -> None:
+        try:
+            import serial
+        except ImportError:
+            self._status = "no_pyserial"
+            return
+
+        newline = b"\n"
+        while not self._stop.is_set():
+            port = None
+            try:
+                # Construct unopened so DTR can be lowered before opening. It
+                # does not reliably suppress the UNO reset on Windows, but it
+                # costs nothing and helps on some drivers.
+                port = serial.Serial()
+                port.port = self.port
+                port.baudrate = self.baud
+                port.timeout = 0.3
+                port.dtr = False
+                port.open()
+
+                time.sleep(2.0)              # ride out the bootloader
+                port.reset_input_buffer()
+                buffer = b""
+
+                while not self._stop.is_set():
+                    chunk = port.read(128)   # returns b"" on timeout, never blocks
+                    if not chunk:
+                        continue
+                    buffer += chunk
+                    while newline in buffer:
+                        raw, buffer = buffer.split(newline, 1)
+                        self._handle(raw.decode("utf-8", "ignore").strip())
+                    if len(buffer) > 4096:   # runaway, no newline ever seen
+                        buffer = b""
+
+            except Exception:
+                # Port missing, busy (Arduino IDE Serial Monitor open), or yanked.
+                self._status = "no_device"
+                time.sleep(1.5)
+            finally:
+                try:
+                    if port is not None and port.is_open:
+                        port.close()
+                except Exception:
+                    pass
+
+    def _handle(self, line: str) -> None:
+        if not line:
+            return
+        if line == "READY":
+            self._status = "ready"
+            return
+        if line == "ERROR":
+            self._status = "no_sensor"
+            return
+
+        try:
+            bpm_text, spo2_text = line.split(",", 1)
+            bpm, spo2 = float(bpm_text), float(spo2_text)
+        except ValueError:
+            return                            # malformed line, ignore
+
+        self._status = "ready"
+        # The sketch sends no finger-present flag, so plausibility IS the
+        # check. Out-of-band values mean no finger or an unstable trace --
+        # never a real vital, and never something to record.
+        valid = 30 <= bpm <= 220 and 70 <= spo2 <= 100
+        self._latest = {
+            "t": int((time.time() - self._started) * 1000),
+            "bpm": int(round(bpm)) if valid else 0,
+            "spo2": round(spo2, 1) if valid else 0,
+            "valid": valid,
+            "finger": valid,
+            "err": "" if valid else "unstable",
+            "source": self.name,
+            "_rx": time.time(),
+        }
+
+    def read(self) -> dict | None:
+        frame = self._latest
+        if frame and (time.time() - frame["_rx"]) < self.STALE_AFTER:
+            return {k: v for k, v in frame.items() if k != "_rx"}
+        # Only blame the finger once the sensor has actually spoken to us.
+        # Reporting "no_finger" while the port is missing sends whoever is
+        # debugging the hardware looking in exactly the wrong place.
+        reason = "no_finger" if self._status == "ready" else self._status
+        return {"t": int((time.time() - self._started) * 1000), "bpm": 0,
+                "spo2": 0, "valid": False, "finger": False, "err": reason,
+                "source": self.name}
+
+    def close(self) -> None:
+        self._stop.set()
 
 
 def get_source() -> VitalsSource:
@@ -132,7 +251,7 @@ def get_source() -> VitalsSource:
     if config.VITALS_SOURCE == "serial":
         try:
             return SerialVitalsSource(config.SERIAL_PORT, config.SERIAL_BAUD)
-        except NotImplementedError as exc:
+        except Exception as exc:
             print(f"vitals: {exc}\nvitals: falling back to mock", file=sys.stderr)
     return MockVitalsSource()
 

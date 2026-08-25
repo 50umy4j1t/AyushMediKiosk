@@ -138,6 +138,18 @@ textarea#typed:focus{outline:none;border-color:var(--brand)}
 .sheet h2{font-size:24px}
 .sheet .note{font-size:15px;color:var(--muted)}
 
+/* Pulse check -- a side rail button, reachable throughout the interview
+   rather than only as a step at the end. */
+#pulseBtn{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:40;
+  width:96px;min-height:112px;border-radius:22px;border:none;cursor:pointer;
+  background:var(--danger);color:#fff;font-size:34px;font-family:inherit;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  box-shadow:0 10px 24px rgba(185,28,28,.32)}
+#pulseBtn .lbl{font-size:12px;font-weight:800;letter-spacing:.03em;line-height:1.15;padding:0 6px}
+#pulseBtn[hidden]{display:none}
+.pulse-readout{display:flex;gap:18px;flex-wrap:wrap}
+.pulse-readout .vital{flex:1;min-width:150px}
+.pulse-state{font-size:17px;color:var(--muted);min-height:26px}
 .hidden{display:none !important}
 @media (max-width:520px){
   body{font-size:18px} h1{font-size:26px} .grid2{grid-template-columns:1fr}
@@ -269,6 +281,25 @@ textarea#typed:focus{outline:none;border-color:var(--brand)}
     </section>
   </main>
 
+  <button id="pulseBtn" hidden>❤️<span class="lbl">PULSE</span></button>
+
+  <!-- Pulse sheet -->
+  <div class="sheet hidden" id="pulseSheet">
+    <div class="sheet-inner">
+      <h2 id="pulseTitle">Check pulse</h2>
+      <p class="note" id="pulseLead"></p>
+      <div class="pulse-readout">
+        <div class="vital"><div class="n" id="pHr">—</div><div class="l">Pulse (bpm)</div></div>
+        <div class="vital"><div class="n" id="pSpo2">—</div><div class="l">SpO₂ (%)</div></div>
+      </div>
+      <div class="pulse-state" id="pulseState"></div>
+      <div class="btn-row">
+        <button class="btn ok row" id="pulseRecord">Record</button>
+        <button class="btn ghost row" id="pulseClose">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Language sheet -->
   <div class="sheet hidden" id="langSheet">
     <div class="sheet-inner">
@@ -325,6 +356,9 @@ const UI = {
     listening: "सुन रही हूँ…", couldNot: "माफ़ कीजिए, समझ नहीं आया। कृपया दोबारा कहें।",
     confirm: "क्या मैंने सही सुना?",
     sheetNote: "आप इसे कभी भी बदल सकते हैं।",
+    pulseTitle: "नब्ज जाँचें",
+    pulseLead: "सेंसर पर उँगली हल्के से रखें और स्थिर रहें।",
+    pulseRecord: "रिकॉर्ड करें",
   },
   "en-IN": {
     consentTitle: "Before we begin",
@@ -348,6 +382,9 @@ const UI = {
     listening: "Listening…", couldNot: "Sorry, I could not understand. Please say that again.",
     confirm: "Did I hear that correctly?",
     sheetNote: "You can change this at any time.",
+    pulseTitle: "Check pulse",
+    pulseLead: "Rest your fingertip on the sensor and keep still.",
+    pulseRecord: "Record",
   },
   "bn-IN": {
     consentTitle: "শুরু করার আগে",
@@ -371,6 +408,9 @@ const UI = {
     listening: "শুনছি…", couldNot: "দুঃখিত, বুঝতে পারিনি। অনুগ্রহ করে আবার বলুন।",
     confirm: "আমি কি ঠিক শুনেছি?",
     sheetNote: "আপনি যে কোনো সময় এটি পরিবর্তন করতে পারেন।",
+    pulseTitle: "পাল্স দেখুন",
+    pulseLead: "সেন্সরে আঙুল আলতো করে রাখুন আর স্থির থাকুন।",
+    pulseRecord: "রেকর্ড করুন",
   },
 };
 
@@ -400,6 +440,8 @@ const postJSON = (path, payload) =>
 
 function show(index) {
   S.step = index;
+  const rail = document.getElementById("pulseBtn");
+  if (rail) rail.hidden = index !== 3;
   STEPS.forEach((id, i) => $(id).classList.toggle("active", i === index));
   $("progressBar").style.width = `${(index / (STEPS.length - 1)) * 100}%`;
   window.scrollTo(0, 0);
@@ -772,6 +814,65 @@ async function finish() {
   }
   speakUI("doneLead");
 }
+
+/* ── Pulse check (side rail) ───────────────────────────────────────── */
+let pulseTimer = null;
+
+/* Plain English for every reason a reading is missing. "No finger" when the
+   board is actually unplugged sends staff hunting the wrong problem. */
+const PULSE_STATE = {
+  no_device: "Sensor not connected.",
+  no_sensor: "Sensor not detected — check the wiring.",
+  no_pyserial: "Serial support missing on this kiosk.",
+  connecting: "Connecting to the sensor…",
+  no_finger: "Place your finger on the sensor.",
+  unstable: "Hold still…",
+};
+
+function openPulse() {
+  $("pulseTitle").textContent = t("pulseTitle");
+  $("pulseLead").textContent = t("pulseLead");
+  $("pulseRecord").textContent = t("pulseRecord");
+  $("pulseSheet").classList.remove("hidden");
+  speakUI("pulseLead");
+  clearInterval(pulseTimer);
+  const tick = async () => {
+    const f = await api("/api/vitals/live");
+    $("pHr").textContent = f.valid ? f.bpm : "—";
+    $("pSpo2").textContent = f.valid ? f.spo2 : "—";
+    $("pulseState").textContent = f.valid
+      ? (f.source === "mock" ? "Simulated sensor — not a clinical measurement." : "Reading…")
+      : (PULSE_STATE[f.err] || "Waiting for a reading…");
+    $("pulseRecord").disabled = !f.valid;
+  };
+  tick();
+  pulseTimer = setInterval(tick, 900);
+}
+
+function closePulse() {
+  clearInterval(pulseTimer);
+  pulseTimer = null;
+  $("pulseSheet").classList.add("hidden");
+}
+
+$("pulseBtn").onclick = openPulse;
+$("pulseClose").onclick = closePulse;
+$("pulseSheet").onclick = (e) => { if (e.target === $("pulseSheet")) closePulse(); };
+
+$("pulseRecord").onclick = async () => {
+  $("pulseRecord").disabled = true;
+  $("pulseState").textContent = "Recording…";
+  const r = await postJSON("/api/vitals/capture", {
+    session_id: S.session, encounter_id: S.encounterId });
+  if (r.recorded) {
+    closePulse();
+    bubble(`❤️ ${r.heart_rate_bpm} bpm · SpO₂ ${r.spo2_percent}%` +
+           (r.simulated ? " (simulated)" : ""), "sys");
+  } else {
+    $("pulseState").textContent = r.reason || "No valid reading.";
+    $("pulseRecord").disabled = false;
+  }
+};
 
 $("newPatientBtn").onclick = () => location.reload();
 $("restartBtn").onclick = () => { if (confirm("Start over?")) location.reload(); };
